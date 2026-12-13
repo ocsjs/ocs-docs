@@ -10,7 +10,7 @@ import Alert from '@mui/material/Alert';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 
 
-export const CURRENT_OCS_VERSION = '3.13.0'
+export const CURRENT_OCS_VERSION = '3.14.0'
 export const BASE_OCS_DOWNLOAD_PATH = `https://cdn.ocsjs.com/app/electron-updater`
 
 
