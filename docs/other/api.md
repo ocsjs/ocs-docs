@@ -37,7 +37,8 @@ tags:
 | ----------- | ------------------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | url         | string                         | 是   | 请求路径，可已解析[特殊占位符](#特殊占位符)                                                                                                             |
 | name        | string                         | 是   | 题库名字                                                                                                                                                |
-| homepage    | string                         | 否   | 题库网址                                                                                                                                                |
+| icon         | string                         | 否   | 题库图标：emoji/短文本（≤8 字符）或 http/https 图片 URL（16px 小图标），缺省回退主页 emoji 🏠                                                           |
+| homepage     | string                         | 否   | 题库网址，仅接受有效的 HTTP/HTTPS 绝对地址；无效地址只显示文本，不提供跳转                                                                                                                                                |
 | data        | Record\<string, string\>       | 否   | 传递的参数, get 请求将会添加到 url 后面， post 请求会生成请求体 ， 可已解析[特殊占位符](#特殊占位符) ， 或者[自定义字段解析方法](#custom-field-handler) |
 | method      | "post" \| "get"                | 否   | 默认 `get` , 请求方法                                                                                                                                   |
 | contentType | "json" \| "text"               | 否   | 默认 `json` , 定义 handler 中的参数类型                                                                                                                 |
@@ -324,6 +325,153 @@ return (res) => {
   }
 ]
 ```
+
+### 题库控件 GUI（第二版：只读展示 + 安全链接） {#extra-features}
+
+> 稳定版仅允许题库在 OCS 中展示只读信息和安全外链。AI 设置统一在个人中心修改，错题反馈通过普通链接进入个人中心处理。
+>
+> **稳定版不提供** `input/select/request/modal/copy/actions/$context/feedback`，点击控件不会触发题库业务 request。
+
+#### 渲染位置与数据来源 {#extra-features-placements}
+
+| placement       | 位置 | 数据来源 |
+| --------------- | ---- | -------- |
+| `search-result` | 搜索结果中每个题库卡片的控件区 | handler 返回的 `extra.features`，仅在当次搜索结果生成时校验和渲染 |
+| `answerer-list` | 通用-全局设置-题库配置窗口的题库列表项 | `AnswererWrapper.gui` 自动拉取或手动刷新 |
+
+#### GUI 控件接口与安全约束 {#extra-features-gui}
+
+`GET <AnswererWrapper.gui>` 支持 `${title}` 等[特殊占位符](#特殊占位符)，列表位无题目上下文时替换为空字符串。响应必须是 JSON 对象，并包含 `features` 数组：
+
+```jsonc
+{
+  "features": [
+    { "type": "text", "text": "昵称：演示用户" },
+    { "type": "text", "text": "AI搜题功能：已开启" },
+    { "type": "text", "text": "当前模型：demo-model" },
+    { "type": "progress", "value": 120, "max": 200 },
+    {
+      "type": "button",
+      "label": "修改AI设置",
+      "variant": "primary",
+      "action": { "kind": "link", "url": "https://tk.enncy.cn/user/dashboard" }
+    }
+  ]
+}
+```
+
+请求与响应必须满足：
+
+- `gui` 和 `url` 均为绝对 HTTP/HTTPS 地址，且初始 `origin` 相同；不同源时在请求前直接拒绝，不发送请求、不显示控件。
+- 最终响应 `finalUrl` 也必须同源；跨源响应直接丢弃。响应后检查不能撤回 GM 已经发生的跨源重定向，不能把该检查理解为完整的数据防泄漏保证。
+- GUI 请求不复制搜索 `headers`，只发送固定的 `Accept: application/json`；Authorization、Cookie、token、JWT、session、API key 等字段不会进入 GUI 请求。
+- 请求默认超时 15 秒；HTTP 仅接受 2xx；响应按 UTF-8 字节计算最多 1MB，JSON 结构不合法或缺少 features 数组时显示加载错误。
+- 初始 disabled 的题库不请求 GUI；启用时加载，停用时清空控件并使 pending 响应失效，手动刷新不能绕过 disabled，旧响应不能恢复控件。
+- 合法空数组与加载失败分别展示“暂无只读控件”和具体错误。
+- 服务端 GUI 响应应设置 `Cache-Control: private, no-store`，代理和应用日志必须对 token 脱敏。
+
+`AnswererWrapper.homepage` 仅接受有效的 HTTP/HTTPS 绝对地址；无效地址只显示文本，不提供跳转。
+
+#### handler 返回形式 {#extra-features-handler}
+
+```js
+return (res) => ({
+  list: res.results.map((r) => [r.question, r.answer]),
+  // 服务端只生成只读控件与安全链接，不生成业务动作
+  extra: res.extra,
+});
+```
+
+搜索结果位不会生成 `$context`，不会调用 `/gui/action`，也不会处理响应 `actions` 联动。
+
+#### 控件项类型 {#extra-features-items}
+
+所有控件均支持可选 `placement`（仅 `search-result` 或 `answerer-list`）和纯文本 `tooltip`（1–200 字符）。tooltip 统一在根元素复用 `$ui.tooltip`，文本转义后传入，不解析 HTML。
+
+顶层最多 10 项，row 最多读取 10 个子控件，row 与 children 共享 50 个节点总预算。超限、非法字段或非法项会显示警告；嵌套 row/divider 由同一校验器拒绝。控件字段采用逐类型白名单，合法控件混入白名单外字段时也会整条拒绝。
+
+| 类型 | 允许字段 | 说明 |
+| --- | --- | --- |
+| `text` | `text`（必填，≤200 字符）、`label`、`color`、`tooltip`、`placement` | 纯文本展示 |
+| `progress` | `value`（有限数值）、`max`（默认 100，>0）、`color`、`width`、`tooltip`、`placement` | 只读进度条；width 钳制为 24–160px |
+| `alert` | `level`（必填）、`text`（必填，≤500 字符）、`tooltip`、`placement` | level 为 `success / info / warn / error` |
+| `row` | `children`、`justify`、`gap`、`tooltip`、`placement` | 不允许嵌套 row/divider；justify 为 `flex-start / center / flex-end / space-between`，gap 钳制为 0–24px |
+| `divider` | `text`、`tooltip`、`placement` | 只读分隔线；可选 `text`（≤200 字符）显示在间隔线中间 |
+| `button` | `label`（必填）、`icon`、`color`、`variant`、`size`、`shape`、`disabled`、`href`、`action`、`width`、`tooltip`、`placement` | 仅支持安全链接；`action` 或 `href` 至少提供一项 |
+
+`color` 支持预设枚举 `blue / gray / red / green / orange`，以及 hex、rgb/rgba。非法 CSS 颜色值一律忽略。
+
+**HTML 不被支持**：任何控件带 `html: true` 都会被整条拒绝。未声明 `html` 或显式 `html: false` 时，所有文本均按纯文本渲染。
+
+#### 按钮外观与安全链接 {#extra-features-button}
+
+| 属性 | 类型与默认值 | 说明 |
+| --- | --- | --- |
+| `variant` | `secondary`（默认）/ `primary` / `outline` / `text` | `primary` 为主色填充；`secondary` 为灰色填充；`outline` 为描边；`text` 为文本样式，hover 显示边框。全部使用 Flat 设计 |
+| `size` | `small`（默认）/ `mini` / `medium` / `large` | 控制按钮高度、内边距和字号 |
+| `shape` | `square`（默认）/ `circle` / `round` | 分别为长方形（默认圆角 4px）、圆形和全圆角 |
+| `disabled` | boolean，默认 `false` | 禁止导航；同时设置 `aria-disabled`、取消 Tab 聚焦并拦截点击 |
+| `href` | HTTP/HTTPS 绝对地址 | 原生链接声明；与 action 同时提供时 href 优先 |
+| `width` | number | 自定义宽度，钳制 24–160px |
+
+安全链接可使用任一声明：
+
+```jsonc
+{ "type": "button", "label": "个人中心", "href": "https://example.com/user" }
+```
+
+```jsonc
+{
+  "type": "button",
+  "label": "搜题记录",
+  "action": { "kind": "link", "url": "https://example.com/user/question-record" }
+}
+```
+
+`action` 仅允许 `{ kind: 'link', url }` 两个字段。`action.link` 与 `href` 进入同一 URL 校验和原生锚点渲染路径；相对地址、`javascript:`、`data:`、`file:` 和其他非法 URL 均不可点击。所有外链统一使用：
+
+```text
+target="_blank"
+rel="noopener noreferrer"
+```
+
+#### 明确拒绝的协议能力 {#extra-features-rejected}
+
+稳定版在顶层、row、任意响应数据或任何公共 Worker 入口中均拒绝：
+
+- `input`，包括 text、password、checkbox、switcher 和 submit。
+- `select`。
+- `request`、业务 payload、业务 headers 和 `$context`。
+- `modal` 及嵌套 modal。
+- `copy`、`feedback` 和其他非 link 动作。
+- `html: true`。
+- 响应级 `actions` 联动和 `features` 整体替换。
+
+校验器之外不提供可调用的交互执行入口。非法交互控件不会产生可点击 DOM，也不会发起业务 request。
+
+#### AI 设置与错题反馈迁移 {#extra-features-migration}
+
+AI 设置只读显示当前状态，点击“修改AI设置”只打开 `https://tk.enncy.cn/user/dashboard` 的 AI 设置区域。用户在个人中心修改并保存后，OCS 下次自动加载或手动刷新显示最新状态。链接不携带长期 token。
+
+错题反馈使用普通安全链接：
+
+```jsonc
+{
+  "type": "button",
+  "label": "错题反馈",
+  "action": { "kind": "link", "url": "https://tk.enncy.cn/user/question-feedback?record_id=单次搜题记录ID" }
+}
+```
+
+约束如下：
+
+- OCS 只打开携带 `record_id` 的普通链接，不使用 request 动作、不在 URL 中携带 token 或 `$context`。
+- 个人中心读取链接中的 `record_id` 后，通过 `POST /question-feedback/report-by-record` 自动提交并弹出结果；未登录时先登录并回跳，完成后清除 URL 中的记录 ID。
+- 普通/AI 搜题记录页也可通过同一接口手动反馈；服务端校验记录归属和答案存在性，从搜题历史生成题目、选项和答案快照，同一用户、同一记录重复提交保持幂等。
+- 个人中心 `/user/question-feedback` 用于显示反馈、处理状态、回复和详情，待处理记录可撤销，本列表页不直接新建反馈。
+- 管理端可将反馈标记为待处理、处理中、已解决或已驳回，并填写处理回复。
+
+服务端已移除 `/gui/action`，个人中心是唯一 AI 设置写入入口。
 
 <div id="全域名通用版本"></div>
 
