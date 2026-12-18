@@ -325,6 +325,43 @@ return (res) => {
 ]
 ```
 
+### 对接 OpenAI 兼容大模型示例（DeepSeek / 通义千问 / Kimi 等） {#openai-compatible-example}
+
+结合上文的「自定义字段解析方法」（`data.messages.handler`），`AnswererWrapper` 可以直接对接任意 OpenAI `/chat/completions` 兼容接口，并兼容 OCS 的图片题优化变量（`env.suggestion_title`、`env.suggestion_options`、`env.images`）：
+
+```json
+[
+  {
+    "name": "AI 题库（OpenAI 兼容）",
+    "homepage": "https://platform.deepseek.com",
+    "url": "https://api.deepseek.com/chat/completions",
+    "method": "post",
+    "contentType": "json",
+    "type": "GM_xmlhttpRequest",
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer 替换为你的APIKey"
+    },
+    "data": {
+      "model": "deepseek-flash",
+      "temperature": 0,
+      "max_tokens": 1024,
+      "stream": false,
+      "thinking": { "type": "disabled" },
+      "messages": {
+        "handler": "return (env) => { var title = (env.suggestion_title || env.title || '').trim(); var options = (env.suggestion_options || env.options || '').trim(); var user = '题型：' + (env.type || '') + '\\n题目：' + title + (options ? '\\n选项：\\n' + options : ''); return [{ role: 'system', content: '只输出最终答案：单选输出字母如 A；多选输出字母用 # 连接如 A#C；判断输出 正确/错误；无法确定输出 无法确定。' }, { role: 'user', content: user }]; }"
+      }
+    },
+    "handler": "return (res) => { var text = res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content; if (!text) return undefined; text = String(text).replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim(); if (!text || /^无法确定/.test(text)) return undefined; return [undefined, text]; }"
+  }
+]
+```
+
+> 提示：
+> - 若开启思考/推理模型（如通义千问未关闭 `enable_thinking` 或 Kimi K3 系列），注意避免超时（OCS 默认 60s）并确保 `max_tokens` 充足；Kimi K3 系列需省略非 `1.0` 的 `temperature` 参数。
+> - 使用 `GM_xmlhttpRequest` 时，请确保脚本管理器的 `@connect` 规则放行了对应接口域名或使用下方「全域名通用版本」。
+> - 也可使用开源纯本地配置生成器在线调试并导出配置：[ocs-ai-config](https://github.com/GRERAT666708/ocs-ai-config)（[在线工具](https://grerat666708.github.io/ocs-ai-config/)）。
+
 <div id="全域名通用版本"></div>
 
 ## 全域名通用版本 {#common-version}
