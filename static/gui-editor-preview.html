@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OCS 题库控件预览</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: transparent;
+      }
+      body {
+        box-sizing: border-box;
+        padding: 16px;
+      }
+      #ocs-preview-root {
+        min-height: 80px;
+      }
+      search-infos-element {
+        display: block;
+        max-height: none !important;
+        overflow: visible !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="ocs-preview-root" aria-label="题库控件渲染结果"></main>
+    <script>
+      (() => {
+        const CHANNEL = 'ocs-gui-editor';
+        const root = document.getElementById('ocs-preview-root');
+        const views = new Map();
+        let cssReady = false;
+        let scriptReady = false;
+        let initialized = false;
+
+        const post = (message) => {
+          parent.postMessage({ channel: CHANNEL, ...message }, '*');
+        };
+
+        let lastHeight = 0;
+        const notifyResize = () => {
+          const height = Math.ceil(root.scrollHeight + 40);
+          if (height > 0 && Math.abs(height - lastHeight) > 1) {
+            lastHeight = height;
+            post({ type: 'resize', height });
+          }
+        };
+        const scheduleResize = () => requestAnimationFrame(() => requestAnimationFrame(notifyResize));
+
+        const fail = (message, id) => {
+          post({ type: 'error', id, message });
+        };
+
+        const renderSearchResult = (message) => {
+          const SearchInfosElement = window.OCS.SearchInfosElement;
+          if (typeof SearchInfosElement !== 'function') {
+            throw new Error('当前 index.v2.js 未导出 SearchInfosElement，请先更新 CDN 资源');
+          }
+          const tagName = 'search-infos-element';
+          if (!customElements.get(tagName)) customElements.define(tagName, SearchInfosElement);
+          const question = '以下哪个选项是示例正确答案？';
+          const search = document.createElement(tagName);
+          search.infos = [
+            {
+              name: '示例题库',
+              homepage: 'https://docs.ocsjs.com',
+              icon: 'https://cdn.ocsjs.com/logo.ico',
+              results: [[question, 'B. 示例正确答案', {}]],
+              extra: { features: message.features }
+            }
+          ];
+          search.question = question;
+          search.options = ['A. 示例错误答案', 'B. 示例正确答案'];
+          search.type = 'single';
+          root.replaceChildren(search);
+          scheduleResize();
+          const warnings = [];
+          const validated = window.OCS.Gui.validateReadonlyFeatures(
+            message.features,
+            'search-result',
+            (reason) => warnings.push(reason)
+          );
+          post({ type: 'rendered', id: message.id, warnings, hasFeatures: validated.length > 0 });
+        };
+
+        const onMessage = (event) => {
+          if (event.source !== parent || event.origin !== location.origin) return;
+          const message = event.data;
+          if (!message || message.channel !== CHANNEL) return;
+          if (message.type === 'init') {
+            scheduleResize();
+            post({ type: 'ready' });
+            return;
+          }
+          if (message.type !== 'render') return;
+          try {
+            if (message.placement === 'search-result') {
+              renderSearchResult(message);
+              return;
+            }
+            let view = views.get(message.placement);
+            if (!view) {
+              view = window.OCS.Gui.createReadonlyFeaturesView({ placement: message.placement });
+              views.set(message.placement, view);
+            }
+            view.update(message.features);
+            root.replaceChildren(view.body);
+            scheduleResize();
+            post({
+              type: 'rendered',
+              id: message.id,
+              warnings: view.getErrors(),
+              hasFeatures: view.hasFeatures()
+            });
+          } catch (error) {
+            fail(error instanceof Error ? error.message : String(error), message.id);
+          }
+        };
+
+        const initialize = () => {
+          if (initialized || !cssReady || !scriptReady) return;
+          const gui = window.OCS && window.OCS.Gui;
+          if (!gui || typeof gui.createReadonlyFeaturesView !== 'function') {
+            fail('当前 index.v2.js 未提供 window.OCS.Gui.createReadonlyFeaturesView');
+            return;
+          }
+          initialized = true;
+          if (window.OCS.$elements) {
+            const tooltip = document.createElement('div');
+            tooltip.className = 'tooltip-container';
+            document.body.append(tooltip);
+            window.OCS.$elements.tooltipContainer = tooltip;
+          }
+          window.addEventListener('message', onMessage);
+          if (typeof ResizeObserver === 'function') {
+            const observer = new ResizeObserver(scheduleResize);
+            observer.observe(root);
+            observer.observe(document.body);
+          }
+          new MutationObserver(scheduleResize).observe(root, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['class', 'style', 'open', 'src']
+          });
+          window.addEventListener('resize', scheduleResize);
+          scheduleResize();
+          post({ type: 'ready' });
+        };
+
+        const stylesheet = document.createElement('link');
+        stylesheet.rel = 'stylesheet';
+        stylesheet.href = 'https://cdn.ocsjs.com/style.css';
+        stylesheet.onload = () => {
+          cssReady = true;
+          initialize();
+        };
+        stylesheet.onerror = () => fail('OCS style.css 加载失败，请检查网络或 CDN 状态');
+        document.head.append(stylesheet);
+
+        const script = document.createElement('script');
+        script.src = 'https://cdn.ocsjs.com/index.v2.js';
+        script.onload = () => {
+          scriptReady = true;
+          initialize();
+        };
+        script.onerror = () => fail('OCS index.v2.js 加载失败，请检查网络或 CDN 状态');
+        document.head.append(script);
+
+        window.addEventListener('load', () => {
+          cssReady = true;
+          scriptReady = true;
+          initialize();
+        });
+
+        setTimeout(() => {
+          if (!initialized) fail('OCS 预览资源加载超时，请重试');
+        }, 15000);
+      })();
+    </script>
+  </body>
+</html>
