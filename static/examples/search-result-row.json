@@ -1,0 +1,39 @@
+{
+  "features": [
+    {
+      "type": "row",
+      "justify": "flex-start",
+      "gap": 8,
+      "tooltip": "搜索结果位单行横向布局示例",
+      "placement": [
+        "search-result"
+      ],
+      "children": [
+        {
+          "type": "text",
+          "label": "题库：",
+          "text": "示例题库",
+          "color": "blue",
+          "tooltip": "简单的题库信息"
+        },
+        {
+          "type": "text",
+          "label": "状态：",
+          "text": "正常",
+          "color": "green",
+          "tooltip": "服务状态正常"
+        },
+        {
+          "type": "button",
+          "label": "错题反馈",
+          "icon": "📝",
+          "variant": "secondary",
+          "size": "small",
+          "shape": "round",
+          "href": "https://example.com/question-record",
+          "tooltip": "使用示例域名，不会跳转真实题库"
+        }
+      ]
+    }
+  ]
+}

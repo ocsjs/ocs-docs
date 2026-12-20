@@ -1,0 +1,272 @@
+{
+    "features": [
+        {
+            "type": "alert",
+            "level": "success",
+            "text": "题库连接正常，当前为正式版只读控件。",
+            "tooltip": "所有控件均支持 tooltip"
+        },
+        {
+            "type": "text",
+            "label": "当前模型：",
+            "text": "demo-model",
+            "color": "#3f5de0",
+            "tooltip": "text 支持 label、color 和 tooltip"
+        },
+        {
+            "type": "progress",
+            "value": 75,
+            "max": 100,
+            "width": 160,
+            "color": "rgba(43, 103, 255, 0.85)",
+            "tooltip": "当前可用额度：75%"
+        },
+        {
+            "type": "divider",
+            "text": "按钮样式矩阵",
+            "tooltip": "divider 支持居中文本"
+        },
+        {
+            "type": "row",
+            "justify": "flex-start",
+            "gap": 4,
+            "tooltip": "覆盖默认按钮、四种 variant、四种 size 和三种 shape",
+            "children": [
+                {
+                    "type": "button",
+                    "label": "默认按钮",
+                    "icon": "🔘",
+                    "tooltip": "默认 secondary / small / square",
+                    "action": {
+                        "kind": "link",
+                        "url": "https://docs.ocsjs.com"
+                    }
+                },
+                {
+                    "type": "button",
+                    "label": "主按钮",
+                    "icon": "⭐",
+                    "variant": "primary",
+                    "size": "mini",
+                    "shape": "square",
+                    "tooltip": "primary / mini / square",
+                    "action": {
+                        "kind": "link",
+                        "url": "https://docs.ocsjs.com"
+                    }
+                },
+                {
+                    "type": "button",
+                    "label": "圆",
+                    "icon": "●",
+                    "variant": "primary",
+                    "size": "small",
+                    "shape": "circle",
+                    "tooltip": "primary / small / circle",
+                    "action": {
+                        "kind": "link",
+                        "url": "https://docs.ocsjs.com"
+                    }
+                },
+                {
+                    "type": "button",
+                    "label": "全圆角主按钮",
+                    "icon": "🚀",
+                    "variant": "primary",
+                    "size": "medium",
+                    "shape": "round",
+                    "tooltip": "primary / medium / round",
+                    "action": {
+                        "kind": "link",
+                        "url": "https://docs.ocsjs.com"
+                    }
+                },
+                {
+                    "type": "button",
+                    "label": "大主按钮",
+                    "icon": "✅",
+                    "variant": "primary",
+                    "size": "large",
+                    "shape": "square",
+                    "width": 140,
+                    "tooltip": "primary / large / square / width 140",
+                    "action": {
+                        "kind": "link",
+                        "url": "https://docs.ocsjs.com"
+                    }
+                },
+                {
+                    "type": "button",
+                    "label": "描边按钮",
+                    "icon": "🔗",
+                    "variant": "outline",
+                    "size": "small",
+                    "shape": "round",
+                    "color": "blue",
+                    "tooltip": "outline / small / round",
+                    "action": {
+                        "kind": "link",
+                        "url": "https://docs.ocsjs.com"
+                    }
+                },
+                {
+                    "type": "button",
+                    "label": "文本按钮",
+                    "variant": "text",
+                    "size": "small",
+                    "shape": "square",
+                    "color": "orange",
+                    "tooltip": "text / small / square，hover 显示边框",
+                    "action": {
+                        "kind": "link",
+                        "url": "https://docs.ocsjs.com"
+                    }
+                },
+                {
+                    "type": "button",
+                    "label": "href 优先",
+                    "icon": "🌐",
+                    "variant": "secondary",
+                    "size": "medium",
+                    "shape": "circle",
+                    "width": 120,
+                    "tooltip": "同时存在时优先使用 href",
+                    "href": "https://docs.ocsjs.com",
+                    "action": {
+                        "kind": "link",
+                        "url": "https://example.com/not-used"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "row",
+            "justify": "center",
+            "gap": 12,
+            "tooltip": "覆盖 alert 的其他级别及 row center 布局",
+            "children": [
+                {
+                    "type": "alert",
+                    "level": "info",
+                    "text": "info 信息",
+                    "tooltip": "信息提示"
+                },
+                {
+                    "type": "alert",
+                    "level": "warn",
+                    "text": "warn 警告",
+                    "tooltip": "警告提示"
+                },
+                {
+                    "type": "alert",
+                    "level": "error",
+                    "text": "error 错误",
+                    "tooltip": "错误提示"
+                },
+                {
+                    "type": "text",
+                    "label": "状态：",
+                    "text": "只读",
+                    "color": "gray",
+                    "tooltip": "灰色文本"
+                }
+            ]
+        },
+        {
+            "type": "row",
+            "justify": "flex-end",
+            "gap": 24,
+            "tooltip": "禁用链接不会跳转，并支持 aria-disabled",
+            "children": [
+                {
+                    "type": "button",
+                    "label": "禁用主按钮",
+                    "variant": "primary",
+                    "size": "mini",
+                    "disabled": true,
+                    "href": "https://docs.ocsjs.com",
+                    "tooltip": "disabled primary"
+                },
+                {
+                    "type": "button",
+                    "label": "禁用次要",
+                    "variant": "secondary",
+                    "size": "small",
+                    "disabled": true,
+                    "href": "https://docs.ocsjs.com",
+                    "tooltip": "disabled secondary"
+                },
+                {
+                    "type": "button",
+                    "label": "禁用描边",
+                    "variant": "outline",
+                    "size": "medium",
+                    "disabled": true,
+                    "href": "https://docs.ocsjs.com",
+                    "tooltip": "disabled outline"
+                },
+                {
+                    "type": "button",
+                    "label": "禁用文本",
+                    "variant": "text",
+                    "size": "large",
+                    "shape": "round",
+                    "disabled": true,
+                    "href": "https://docs.ocsjs.com",
+                    "tooltip": "disabled text"
+                }
+            ]
+        },
+        {
+            "type": "button",
+            "label": "仅题库配置位显示",
+            "icon": "⚙️",
+            "variant": "outline",
+            "size": "large",
+            "shape": "round",
+            "width": 160,
+            "color": "#3f5de0",
+            "href": "https://docs.ocsjs.com",
+            "tooltip": "placement 仅包含 answerer-list",
+            "placement": [
+                "answerer-list"
+            ]
+        },
+        {
+            "type": "row",
+            "justify": "space-between",
+            "gap": 8,
+            "tooltip": "该 row 仅在搜索结果位显示",
+            "placement": [
+                "search-result"
+            ],
+            "children": [
+                {
+                    "type": "text",
+                    "label": "搜索位：",
+                    "text": "与题库配置位使用不同样式类名",
+                    "color": "green",
+                    "tooltip": "search-result placement"
+                },
+                {
+                    "type": "button",
+                    "label": "查看文档",
+                    "icon": "📖",
+                    "variant": "secondary",
+                    "size": "small",
+                    "shape": "square",
+                    "href": "https://docs.ocsjs.com",
+                    "tooltip": "搜索结果中的安全链接"
+                }
+            ]
+        },
+        {
+            "type": "divider",
+            "tooltip": "不带 text 的普通分隔线，同时在两个位置显示",
+            "placement": [
+                "answerer-list",
+                "search-result"
+            ]
+        }
+    ]
+}

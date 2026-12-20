@@ -1,0 +1,42 @@
+{
+  "features": [
+    {
+      "type": "text",
+      "label": "题库名称：",
+      "text": "示例题库",
+      "color": "blue",
+      "tooltip": "用于模拟真实搜索结果中的题库信息"
+    },
+    {
+      "type": "text",
+      "label": "服务状态：",
+      "text": "连接正常",
+      "color": "green",
+      "tooltip": "示例接口当前可用"
+    },
+    {
+      "type": "divider",
+      "text": "答案纠错",
+      "tooltip": "题库信息与反馈操作分区"
+    },
+    {
+      "type": "alert",
+      "level": "info",
+      "text": "如果当前答案有误，请前往搜题记录提交错题反馈。",
+      "tooltip": "OCS 不在控件中直接提交反馈请求"
+    },
+    {
+      "type": "button",
+      "label": "错题反馈",
+      "icon": "📝",
+      "variant": "primary",
+      "size": "small",
+      "shape": "round",
+      "href": "https://example.com/question-record",
+      "tooltip": "前往个人中心搜题记录并选择对应记录进行反馈",
+      "placement": [
+        "search-result"
+      ]
+    }
+  ]
+}
