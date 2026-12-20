@@ -376,6 +376,13 @@ const HomePage: React.FC = () => {
                             <a href="https://tampermonkey.net/"> Tampermonkey 篡改猴官网</a>
                             <a href="https://scriptcat.org/">脚本猫官网</a>
                         </div>
+                        <div className={styles.linkColumn}>
+                            <h4>更多</h4>
+                            <a href="/docs/other/FQA">疑问解答</a>
+                            <a href="/docs/other/api">开发文档</a>
+                            <a href="/gui-editor">题库控件编辑器</a>
+                            <a target="_blank" rel="noreferrer" href="https://github.com/ocsjs">项目源码</a>
+                        </div>
                     </div>
                 </div>
                 <div className={styles.footerBottom}>

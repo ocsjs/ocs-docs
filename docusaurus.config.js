@@ -48,6 +48,10 @@ const more = [
     to: '/docs/other/api'
   },
   {
+    label: '题库控件编辑器',
+    to: '/gui-editor'
+  },
+  {
     label: '项目源码',
     href: 'https://github.com/ocsjs'
   }
@@ -68,7 +72,7 @@ const config = {
   favicon: 'https://cdn.ocsjs.com/logo.ico',
   staticDirectories: ['public', 'static'],
   scripts: [
-    `https://cdn.ocsjs.com/dist/${OCS_VERSION}/index.js`
+    `https://cdn.ocsjs.com/index.v2.js`
   ],
 
   // GitHub pages deployment config.

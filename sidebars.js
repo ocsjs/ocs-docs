@@ -33,7 +33,12 @@ const sidebars = {
     {
       type: 'category',
       label: '更多',
-      items: ['other/api', 'other/FQA', 'other/todesk'],
+      items: [
+        'other/api',
+        { type: 'link', label: '题库控件编辑器', href: '/gui-editor' },
+        'other/FQA',
+        'other/todesk'
+      ],
       collapsed: false
     },
     {
