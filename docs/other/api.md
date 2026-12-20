@@ -33,22 +33,25 @@ tags:
 
 **参数** :
 
-| 参数        | 类型                           | 必填 | 说明                                                                                                                                                    |
-| ----------- | ------------------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| url         | string                         | 是   | 请求路径，可已解析[特殊占位符](#特殊占位符)                                                                                                             |
-| name        | string                         | 是   | 题库名字                                                                                                                                                |
-| icon         | string                         | 否   | 题库图标：emoji/短文本（≤8 字符）或 http/https 图片 URL（16px 小图标），缺省回退主页 emoji 🏠                                                           |
-| homepage     | string                         | 否   | 题库网址，仅接受有效的 HTTP/HTTPS 绝对地址；无效地址只显示文本，不提供跳转                                                                                                                                                |
-| data        | Record\<string, string\>       | 否   | 传递的参数, get 请求将会添加到 url 后面， post 请求会生成请求体 ， 可已解析[特殊占位符](#特殊占位符) ， 或者[自定义字段解析方法](#custom-field-handler) |
-| method      | "post" \| "get"                | 否   | 默认 `get` , 请求方法                                                                                                                                   |
-| contentType | "json" \| "text"               | 否   | 默认 `json` , 定义 handler 中的参数类型                                                                                                                 |
-| type        | "fetch" \| "GM_xmlhttpRequest" | 否   | 默认 `fetch` , 请求类型, `fetch` 是用浏览器原生 API， `GM_xmlhttpRequest` 使用油猴自带 API , 可进行跨域。                                               |
-| headers     | Record\<string, string\>       | 否   | 默认 `{}`                                                                                                                                               |
-| handler     | string                         | 是   | 详情请看下面说明                                                                                                                                        |
+| 参数         | 类型                           | 必填 | 说明                                                                                                                                                    |
+| ------------ | ------------------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| url          | string                         | 是   | 请求路径，可已解析[特殊占位符](#特殊占位符)                                                                                                             |
+| name         | string                         | 是   | 题库名字                                                                                                                                                |
+| icon         | string                         | 否   | 题库图标：emoji/短文本（≤8 字符）或 http/https 图片 URL（16px 小图标），缺省或图片加载失败时回退主页 emoji 🏠                                           |
+| homepage     | string                         | 否   | 题库网址，仅接受有效的 HTTP/HTTPS 绝对地址；无效地址只显示文本，不提供跳转                                                                              |
+| data         | Record\<string, string\>       | 否   | 传递的参数, get 请求将会添加到 url 后面， post 请求会生成请求体 ， 可已解析[特殊占位符](#特殊占位符) ， 或者[自定义字段解析方法](#custom-field-handler) |
+| method       | "post" \| "get"                | 否   | 默认 `get` , 请求方法                                                                                                                                   |
+| contentType  | "json" \| "text"               | 否   | 默认 `json` , 定义 handler 中的参数类型（已废弃，使用 responseType 替代）                                                                               |
+| responseType | "json" \| "text"               | 否   | 默认 `json` , 定义 handler 中的参数类型                                                                                                                 |
+| type         | "fetch" \| "GM_xmlhttpRequest" | 否   | 默认 `fetch` , 请求类型, `fetch` 是用浏览器原生 API， `GM_xmlhttpRequest` 使用油猴自带 API , 可进行跨域。                                               |
+| headers      | Record\<string, string\>       | 否   | 默认 `{}`                                                                                                                                               |
+| handler      | string                         | 是   | 详情请看下面说明                                                                                                                                        |
+| gui          | string                         | 否   | 题库控件 GUI 地址（HTTP/HTTPS，**必须与 url 同源**，支持[特殊占位符](#特殊占位符)），题库列表显示时自动拉取最新控件，见[题库控件 GUI](#extra-features)  |
 
 `handler` 选项是个字符串 ， 使用 Function(string) 构造方法进行解析生成方法，方法传入的第一个参数是 `请求获取到的文本/数据（使用 contentType 定义的数据）`
 
-- handler 中需要对请求到的数据进行解析，并返回一个数组，二维数组，或者 undefined
+- handler 中需要对请求到的数据进行解析，并返回一个数组，二维数组，对象形式 `{ list, extra }`，或者 undefined
+  - 对象形式中 `list` 为上述任意合法数组，`extra` 为题库级附加数据（[第三方额外功能 API](#extra-features)）
 
 - 注意事项：
   - 如果题库需要返回一个多选题的答案，需要将答案用[`特殊符号`](https://github.com/ocsjs/ocsjs/blob/4.0/packages/core/src/core/worker/utils.ts#L59)分隔 ，而不是将答案写成数组。
@@ -305,39 +308,68 @@ return (res) => {
 
 ### 特殊占位符
 
-- `${xxx}` 是变量占位符，是根据脚本中调用的 defaultAnswerWrapperHandler 的第一个参数进行替换，如果脚本调用时没传，则不会替换
+- `${xxx}` 是变量占位符，根据脚本调用 `defaultAnswerWrapperHandler` 时提供的上下文替换；未提供的自定义变量替换为空字符串，`title/options/type/images/suggestion_*` 等内置字段会先由默认 handler 补为空字符串或空数组等默认值
   - 可以使用在 `data` 和 `url` 字段中
   - 可以解析
     - `${title}`: 题目标题
     - `${type}`: 题目类型，可能为空
     - `${options}`: 题目选项，可能为空
+    - `${images}`: 图片 base64 数组（[图片题参数](#image-question)，仅开启图片题优化且含图片时存在）
+    - `${suggestion_title}`: 图片 URL 替换为 `[图片N]` 占位符后的题干（[图片题参数](#image-question)）
+    - `${suggestion_options}`: 图片 URL 替换为 `[图片N]` 占位符后的选项（[图片题参数](#image-question)）
 
-所以最终填写的 `题库配置` 为： （不要使用这个，这个只是例子！！！！）
+### 图片题参数（suggestion_title / options / images） {#image-question}
 
-```json
+> 用于图片题/公式题：OCS 开启「图片题优化」（通用-全局设置）后，会自动提取题干与选项中的图片 URL，转换为 base64 并生成占位符文本。**原题 `title` / `options` 不会被覆盖**，新增字段仅在 `data` 中显式引用后才随请求提交。
+
+| 占位符                  | 类型                | 说明                                                                                                                        |
+| ----------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `${images}`             | string[]            | base64 图片数组，统一为 `data:image/png;base64,...` 格式；**与 `[图片N]` 占位符编号严格同序**（`images[0]` 对应 `[图片1]`） |
+| `${suggestion_title}`   | string              | 题干中图片 URL 替换为 `[图片N]` 占位符后的文本（占位符左右各两个空格，便于题库解析）                                        |
+| `${suggestion_options}` | string \| undefined | 选项中图片 URL 同样替换为占位符；**选项无图片时该字段不存在**                                                               |
+
+行为细节：
+
+- **生成时机**：仅当开启图片题优化，且题干/选项中匹配到图片 URL（常见扩展名 + 雨课堂 `ue_i` 无扩展名链接）时才生成这三个字段
+- **小图放大**：宽或高小于 14px 的图片会自动放大（部分题库/模型会拒绝过小图片）；转换失败的图片会被跳过
+- **选项去重**：`options` 与 `suggestion_options` 均按行去重（保持首次出现顺序）
+- **提交方式**：`images` 为 base64 数组，必须 **POST** 随请求体提交，GET 无法承载
+- **安全**：旧配置（只引用 `${title}` / `${options}`）不会上传任何新增字段，图片内容不会被意外提交
+
+配置示例（引用图片题参数）：
+
+```jsonc
 [
   {
-    "url": "https://example.com/search/",
-    "method": "get",
-    "contentType": "json",
-    "data": { "title": "${title}" },
-    "handler": "return (res)=> res.code === 0 ? undefined : [res.data.title, res.data.answers[0]]"
-  }
+    "name": "某题库",
+    "url": "https://api.example.com/search",
+    "method": "post",
+    "type": "GM_xmlhttpRequest",
+    "data": {
+      "question": "${suggestion_title}",
+      "options": "${suggestion_options}",
+      "images": "${images}",
+      "type": "${type}",
+    },
+    "handler": "return (res)=>res.code === 0 ? [res.data.question, res.data.answer] : undefined",
+  },
 ]
 ```
 
-### 题库控件 GUI（第二版：只读展示 + 安全链接） {#extra-features}
+### 题库控件 GUI（只读展示 + 安全链接） {#extra-features}
 
 > 稳定版仅允许题库在 OCS 中展示只读信息和安全外链。AI 设置统一在个人中心修改，错题反馈通过普通链接进入个人中心处理。
 >
 > **稳定版不提供** `input/select/request/modal/copy/actions/$context/feedback`，点击控件不会触发题库业务 request。
 
+> 可以使用[题库控件可视化编辑器](/gui-editor)在线编辑 JSON，并分别预览题库配置位和搜索结果位的实际效果。
+
 #### 渲染位置与数据来源 {#extra-features-placements}
 
-| placement       | 位置 | 数据来源 |
-| --------------- | ---- | -------- |
-| `search-result` | 搜索结果中每个题库卡片的控件区 | handler 返回的 `extra.features`，仅在当次搜索结果生成时校验和渲染 |
-| `answerer-list` | 通用-全局设置-题库配置窗口的题库列表项 | `AnswererWrapper.gui` 自动拉取或手动刷新 |
+| placement       | 位置                                   | 数据来源                                                          |
+| --------------- | -------------------------------------- | ----------------------------------------------------------------- |
+| `search-result` | 搜索结果中每个题库卡片的控件区         | handler 返回的 `extra.features`，仅在当次搜索结果生成时校验和渲染 |
+| `answerer-list` | 通用-全局设置-题库配置窗口的题库列表项 | `AnswererWrapper.gui` 自动拉取或手动刷新                          |
 
 #### GUI 控件接口与安全约束 {#extra-features-gui}
 
@@ -354,9 +386,9 @@ return (res) => {
       "type": "button",
       "label": "修改AI设置",
       "variant": "primary",
-      "action": { "kind": "link", "url": "https://tk.enncy.cn/user/dashboard" }
-    }
-  ]
+      "action": { "kind": "link", "url": "https://tk.enncy.cn/user/dashboard" },
+    },
+  ],
 }
 ```
 
@@ -390,14 +422,14 @@ return (res) => ({
 
 顶层最多 10 项，row 最多读取 10 个子控件，row 与 children 共享 50 个节点总预算。超限、非法字段或非法项会显示警告；嵌套 row/divider 由同一校验器拒绝。控件字段采用逐类型白名单，合法控件混入白名单外字段时也会整条拒绝。
 
-| 类型 | 允许字段 | 说明 |
-| --- | --- | --- |
-| `text` | `text`（必填，≤200 字符）、`label`、`color`、`tooltip`、`placement` | 纯文本展示 |
-| `progress` | `value`（有限数值）、`max`（默认 100，>0）、`color`、`width`、`tooltip`、`placement` | 只读进度条；width 钳制为 24–160px |
-| `alert` | `level`（必填）、`text`（必填，≤500 字符）、`tooltip`、`placement` | level 为 `success / info / warn / error` |
-| `row` | `children`、`justify`、`gap`、`tooltip`、`placement` | 不允许嵌套 row/divider；justify 为 `flex-start / center / flex-end / space-between`，gap 钳制为 0–24px |
-| `divider` | `text`、`tooltip`、`placement` | 只读分隔线；可选 `text`（≤200 字符）显示在间隔线中间 |
-| `button` | `label`（必填）、`icon`、`color`、`variant`、`size`、`shape`、`disabled`、`href`、`action`、`width`、`tooltip`、`placement` | 仅支持安全链接；`action` 或 `href` 至少提供一项 |
+| 类型       | 允许字段                                                                                                                    | 说明                                                                                                   |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `text`     | `text`（必填，≤200 字符）、`label`、`color`、`tooltip`、`placement`                                                         | 纯文本展示                                                                                             |
+| `progress` | `value`（有限数值）、`max`（默认 100，>0）、`color`、`width`、`tooltip`、`placement`                                        | 只读进度条；width 钳制为 24–160px                                                                      |
+| `alert`    | `level`（必填）、`text`（必填，≤500 字符）、`tooltip`、`placement`                                                          | level 为 `success / info / warn / error`                                                               |
+| `row`      | `children`、`justify`、`gap`、`tooltip`、`placement`                                                                        | 不允许嵌套 row/divider；justify 为 `flex-start / center / flex-end / space-between`，gap 钳制为 0–24px |
+| `divider`  | `text`、`tooltip`、`placement`                                                                                              | 只读分隔线；可选 `text`（≤200 字符）显示在间隔线中间                                                   |
+| `button`   | `label`（必填）、`icon`、`color`、`variant`、`size`、`shape`、`disabled`、`href`、`action`、`width`、`tooltip`、`placement` | 仅支持安全链接；`action` 或 `href` 至少提供一项                                                        |
 
 `color` 支持预设枚举 `blue / gray / red / green / orange`，以及 hex、rgb/rgba。非法 CSS 颜色值一律忽略。
 
@@ -405,14 +437,14 @@ return (res) => ({
 
 #### 按钮外观与安全链接 {#extra-features-button}
 
-| 属性 | 类型与默认值 | 说明 |
-| --- | --- | --- |
-| `variant` | `secondary`（默认）/ `primary` / `outline` / `text` | `primary` 为主色填充；`secondary` 为灰色填充；`outline` 为描边；`text` 为文本样式，hover 显示边框。全部使用 Flat 设计 |
-| `size` | `small`（默认）/ `mini` / `medium` / `large` | 控制按钮高度、内边距和字号 |
-| `shape` | `square`（默认）/ `circle` / `round` | 分别为长方形（默认圆角 4px）、圆形和全圆角 |
-| `disabled` | boolean，默认 `false` | 禁止导航；同时设置 `aria-disabled`、取消 Tab 聚焦并拦截点击 |
-| `href` | HTTP/HTTPS 绝对地址 | 原生链接声明；与 action 同时提供时 href 优先 |
-| `width` | number | 自定义宽度，钳制 24–160px |
+| 属性       | 类型与默认值                                        | 说明                                                                                                                  |
+| ---------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `variant`  | `secondary`（默认）/ `primary` / `outline` / `text` | `primary` 为主色填充；`secondary` 为灰色填充；`outline` 为描边；`text` 为文本样式，hover 显示边框。全部使用 Flat 设计 |
+| `size`     | `small`（默认）/ `mini` / `medium` / `large`        | 控制按钮高度、内边距和字号                                                                                            |
+| `shape`    | `square`（默认）/ `circle` / `round`                | 分别为长方形（默认圆角 4px）、圆形和全圆角                                                                            |
+| `disabled` | boolean，默认 `false`                               | 禁止导航；同时设置 `aria-disabled`、取消 Tab 聚焦并拦截点击                                                           |
+| `href`     | HTTP/HTTPS 绝对地址                                 | 原生链接声明；与 action 同时提供时 href 优先                                                                          |
+| `width`    | number                                              | 自定义宽度，钳制 24–160px                                                                                             |
 
 安全链接可使用任一声明：
 
@@ -424,7 +456,10 @@ return (res) => ({
 {
   "type": "button",
   "label": "搜题记录",
-  "action": { "kind": "link", "url": "https://example.com/user/question-record" }
+  "action": {
+    "kind": "link",
+    "url": "https://example.com/user/question-record",
+  },
 }
 ```
 
@@ -459,7 +494,10 @@ AI 设置只读显示当前状态，点击“修改AI设置”只打开 `https:/
 {
   "type": "button",
   "label": "错题反馈",
-  "action": { "kind": "link", "url": "https://tk.enncy.cn/user/question-feedback?record_id=单次搜题记录ID" }
+  "action": {
+    "kind": "link",
+    "url": "https://tk.enncy.cn/user/question-feedback?record_id=单次搜题记录ID",
+  },
 }
 ```
 
