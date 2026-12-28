@@ -45,13 +45,33 @@ tags:
 | responseType | "json" \| "text"               | 否   | 默认 `json` , 定义 handler 中的参数类型                                                                                                                 |
 | type         | "fetch" \| "GM_xmlhttpRequest" | 否   | 默认 `fetch` , 请求类型, `fetch` 是用浏览器原生 API， `GM_xmlhttpRequest` 使用油猴自带 API , 可进行跨域。                                               |
 | headers      | Record\<string, string\>       | 否   | 默认 `{}`                                                                                                                                               |
-| handler      | string                         | 是   | 详情请看下面说明                                                                                                                                        |
+| handler      | string                         | 是   | 响应解析器，详情请看下面说明                                                                                                                            |
+| handler_v2   | string                         | 否   | 响应解析协议 V2，支持 `{ list, extra }`；支持该字段的新版 Core 优先使用，未提供时回退 `handler`，旧版会忽略此字段                                      |
 | gui          | string                         | 否   | 题库控件 GUI 地址（HTTP/HTTPS，**必须与 url 同源**，支持[特殊占位符](#特殊占位符)），题库列表显示时自动拉取最新控件，见[题库控件 GUI](#extra-features)  |
 
 `handler` 选项是个字符串 ， 使用 Function(string) 构造方法进行解析生成方法，方法传入的第一个参数是 `请求获取到的文本/数据（使用 contentType 定义的数据）`
 
 - handler 中需要对请求到的数据进行解析，并返回一个数组，二维数组，对象形式 `{ list, extra }`，或者 undefined
   - 对象形式中 `list` 为上述任意合法数组，`extra` 为题库级附加数据（[第三方额外功能 API](#extra-features)）
+  - 如果配置需要兼容仅支持数组的旧版 OCS，不要把 `handler` 直接改为对象形式，应保留下方双轨配置中的数组协议，并使用 `handler_v2` 提供对象形式
+
+#### 双轨响应解析：handler 与 handler_v2
+
+为同时兼容旧版脚本和新版只读控件，题库配置可以同时提供两个解析器：
+
+- `handler`：必填的旧版兼容协议。需要兼容旧版时，应始终返回 `[题目, 答案]`、二维数组或 `undefined`。
+- `handler_v2`：可选的响应解析协议 V2，可返回 `{ list, extra }`。支持该字段的新版 Core 优先使用它；未提供时回退 `handler`。
+- 旧版 Core 不识别 `handler_v2`，会继续使用 `handler`，因此接口新增的 `extra` 不会影响旧版答案解析。
+- `handler_v2` 指的是响应解析协议版本，与请求体中的 `v` 字段无关。
+
+```json
+{
+  "handler": "return (res)=>res.code === 1 ? [res.question,res.answer] : undefined",
+  "handler_v2": "return (res)=>res.code === 1 ? ({list:[res.question,res.answer],extra:res.extra}) : undefined"
+}
+```
+
+> 注意：仅支持数组的旧版 Core 如果直接收到 `{ list, extra }`，会跳过解析并显示 0 个结果。公共题库配置应保持 `handler` 的数组返回约定，不要通过改变原字段的返回类型来新增能力。
 
 - 注意事项：
   - 如果题库需要返回一个多选题的答案，需要将答案用[`特殊符号`](https://github.com/ocsjs/ocsjs/blob/4.0/packages/core/src/core/worker/utils.ts#L59)分隔 ，而不是将答案写成数组。
@@ -107,6 +127,57 @@ handler 例子：
   "handler": "return (res)=> res.code === 1 ? res.results.map(r=>([r.question,r.answer])) : undefined"
 }
 ```
+
+---
+
+- 在搜题结果中增加 `tags` 标识
+
+每条搜题结果的数组第三项是附加数据对象，可在其中的 `tags` 数组添加标识：
+
+```text
+[题目, 答案, { tags: [{ text, title, color }] }]
+```
+
+| 字段  | 类型   | 必填 | 说明                                                             |
+| ----- | ------ | ---- | ---------------------------------------------------------------- |
+| text  | string | 是   | 标签显示的简短文本                                               |
+| title | string | 否   | 鼠标悬浮时显示的完整说明                                         |
+| color | string | 否   | 标签颜色，内置支持 `blue`、`green`、`gray`、`red`、`yellow` |
+
+> 假设接口数据(res)为：
+
+```json
+{
+  "code": 1,
+  "question": "中国梦是什么？",
+  "answer": "实现中华民族伟大复兴，本质是国家富强、民族振兴、人民幸福。",
+  "tags": [
+    {
+      "text": "题库匹配",
+      "title": "此答案来自题库精确匹配",
+      "color": "green"
+    }
+  ]
+}
+```
+
+旧版数组 `handler` 例子：
+
+```json
+{
+  "handler": "return (res)=>res.code === 1 ? [res.question,res.answer,{tags:res.tags}] : undefined"
+}
+```
+
+使用 `handler_v2` 时，将同样的第三项放入 `list`：
+
+```json
+{
+  "handler_v2": "return (res)=>res.code === 1 ? ({list:[res.question,res.answer,{tags:res.tags}],extra:res.extra}) : undefined"
+}
+```
+
+二维数组返回多个结果时，每个结果都可以分别设置第三项 `tags`。此外，第三项设置 `ai: true` 或 `cache: true` 时，OCS 会自动追加 AI 或题库缓存标识，无需在 `tags` 中重复添加。
 
 ---
 
